@@ -1,5 +1,9 @@
 # 🎲 Sabacc Tournament
 
+<p align="center">
+  <img src="assets/social-preview.png" alt="Sabacc Tournament" width="800">
+</p>
+
 A 5-player Sabacc card game (you + 4 CPU opponents) set in the Star Wars
 universe, originally written in 2005 by Revan (idea + code) and
 Darth Favourite (graphics), and refactored for modern browsers. The
