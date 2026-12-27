@@ -61,6 +61,8 @@
       rules: "\uD83D\uDCDC 游戏规则",
       rulesTitle: "萨巴克规则",
       difficultyTitle: "选择你的道路",
+      leaveQuestion: "返回主菜单？",
+      stay: "继续游戏",
       mainMenu: "主菜单",
       playAgain: "再玩一次",
     },

@@ -190,19 +190,6 @@ const buildGameBoard = () => {
     }
   }
 
-  const avatarRow = $("avatarRow");
-  if (avatarRow) {
-    avatarRow.innerHTML = "";
-    for (let s = 0; s < NUM_PLAYERS; s++) {
-      const pref = seatPrefix(s);
-      const img = document.createElement("img");
-      img.src = SEAT_ORDER[s] === 0 ? "assets/avatars/default.gif" : "assets/avatars/blank.gif";
-      img.id = avatarId(s);
-      img.alt = pref === "player" ? STR.uiGame.youAlt : `${STR.uiGame.cpuAltN ? STR.uiGame.cpuAltN.replace("{n}", SEAT_ORDER[s]) : "CPU " + SEAT_ORDER[s]}`;
-      avatarRow.appendChild(img);
-    }
-  }
-
   const scoresDiv = $("tournamentScores");
   if (scoresDiv) {
     scoresDiv.innerHTML = "";
@@ -211,7 +198,9 @@ const buildGameBoard = () => {
       const cell = document.createElement("div");
       cell.className = "score-cell";
       cell.id = `scoreCell${cap(pref)}`;
+      const avatar = pref === "player" ? "default" : "blank";
       cell.innerHTML =
+        `<img id="${avatarId(s)}" src="${ASSET.avatarDir}${avatar}.gif" alt="">` +
         `<span class="score-name" id="scoreName${cap(pref)}">&nbsp;</span>` +
         `<span class="score-value" id="scoreValue${cap(pref)}">0</span>` +
         `<span class="score-unit" data-i18n="uiGame.tournamentPoints">${STR.uiGame.tournamentPoints}</span>`;
@@ -265,15 +254,19 @@ const clearLog = () => {
 
 const updateScore = () => {
   players[0].score = scoreHand(players[0].cards, players[0].fieldValue);
+  $("handTotal").textContent = players[0].score;
   logMessage(STR.log.yourScore.replace("{score}", players[0].score));
 };
 
 const updateTournamentPanel = () => {
+  $("tableRound").textContent = STR.log.roundHeader.replace("{n}", roundCount);
+  $("tableTarget").textContent = `${WIN_THRESHOLD} ${STR.uiGame.tournamentPoints}`;
+  $("tableTarget").title = STR.ui.winThreshold + " " + WIN_THRESHOLD;
   for (let s = 0; s < NUM_PLAYERS; s++) {
     const p = playerAt(s);
     const nameEl = $(scoreNameId(s));
     const valEl = $(scoreValueId(s));
-    if (nameEl) nameEl.textContent = p.name || "";
+    if (nameEl) nameEl.title = nameEl.textContent = p.name || "";
     if (valEl) valEl.textContent = p.points;
   }
 };
@@ -611,7 +604,7 @@ const gamer = () => {
       const seatIdx = SEAT_ORDER.indexOf(i);
       const avatarIdx = CPU_RACES.findIndex((r) => r.name === players[i].race);
       if (avatarIdx >= 0) setImg(avatarId(seatIdx), `${ASSET.avatarDir}cpu${avatarIdx + 1}.gif`);
-      setAlt(avatarId(seatIdx), players[i].race);
+      setAlt(avatarId(seatIdx), players[i].name);
     }
   }
   rollCpuFavorites();
@@ -651,12 +644,12 @@ const opps = () => {
   cpuPersonalities = pickPersonalities(window._difficultyPool);
   for (let i = 1; i <= NUM_CPUS; i++) {
     players[i].race = races[i - 1];
-    players[i].name = races[i - 1];
     players[i].personality = cpuPersonalities[i - 1];
     const seatIdx = SEAT_ORDER.indexOf(i);
     const avatarIdx = CPU_RACES.findIndex((r) => r.name === races[i - 1]);
+    players[i].name = STR.cpuRaces[avatarIdx];
     setImg(avatarId(seatIdx), `${ASSET.avatarDir}cpu${avatarIdx + 1}.gif`);
-    setAlt(avatarId(seatIdx), races[i - 1]);
+    setAlt(avatarId(seatIdx), players[i].name);
   }
   const oppNames = players.slice(1).map((p) => p.name);
   logMessage(STR.log.opponents.replace("{names}", oppNames.join(", ")));
@@ -896,11 +889,11 @@ const refreshAudioSettings = () => {
 
 const setupKeyboard = () => {
   document.addEventListener("keydown", (e) => {
-    if (pendingRoundEnd || $("game").style.display !== "block") return;
+    if (pendingRoundEnd || $("leaveGame").open || $("game").style.display !== "block") return;
     if (e.key !== "Escape" && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     if (e.code === "Space") { e.preventDefault(); if (!$("turnBtn").disabled) turn(); }
     else if (e.key === "p" || e.key === "P") { e.preventDefault(); pass(); }
-    else if (e.key === "Escape") { e.preventDefault(); autoSave(); showScreen("startPanel"); }
+    else if (e.key === "Escape" && !e.repeat) { e.preventDefault(); requestLeaveGame(); }
   });
 };
 
@@ -1010,19 +1003,18 @@ const continueGame = () => {
       }
     }
 
-    // Restore tournament panel
-    const nameEl = $(scoreNameId(s)); const valEl = $(scoreValueId(s));
-    if (nameEl) nameEl.textContent = p.name || "";
-    if (valEl) valEl.textContent = p.points;
-
-    // Restore avatars for CPUs
+    // The saved race key stays stable when the display language changes.
     if (!p.isHuman && p.race !== "none") {
-      const avatarIdx = window.Sabacc.CPU_RACES.findIndex((r) => r.name === p.race);
-      if (avatarIdx >= 0) setImg(avatarId(s), `${ASSET.avatarDir}cpu${avatarIdx + 1}.gif`);
-      setAlt(avatarId(s), p.race);
+      const avatarIdx = CPU_RACES.findIndex((r) => r.name === p.race);
+      if (avatarIdx >= 0) {
+        p.name = STR.cpuRaces[avatarIdx];
+        setImg(avatarId(s), `${ASSET.avatarDir}cpu${avatarIdx + 1}.gif`);
+        setAlt(avatarId(s), p.name);
+      }
     }
   }
 
+  $("genCard1").value = $("genCard2").value = "";
   // Log current state
   $("eventLog").value = STR.log.roundHeader.replace("{n}", roundCount);
   updateScore();
@@ -1040,10 +1032,27 @@ const autoSave = () => {
 // Screen navigation
 // -----------------------------------------------------------------------------
 
+const warnBeforeUnload = (event) => {
+  event.preventDefault();
+  event.returnValue = true;
+};
+
+const requestLeaveGame = () => {
+  if (!pendingRoundEnd && !$("leaveGame").open) $("leaveGame").showModal();
+};
+
+const confirmLeaveGame = () => {
+  autoSave();
+  $("leaveGame").close();
+  showScreen("startPanel");
+};
+
 const showScreen = (id) => {
   for (const el of document.querySelectorAll(".screen")) el.style.display = "none";
   const target = $(id);
   if (!target) return;
+  if (id === "game") window.addEventListener("beforeunload", warnBeforeUnload);
+  else window.removeEventListener("beforeunload", warnBeforeUnload);
   if (id === "startPanel") $("continueBtn").style.display = hasSavedGame() ? "block" : "none";
   if (target.classList.contains("game-screen") || target.classList.contains("credits-screen")) target.style.display = "block";
   else target.style.display = "flex";
@@ -1248,6 +1257,8 @@ window.startWithDifficulty = startWithDifficulty;
 window.turn = turn;
 window.pass = pass;
 window.showScreen = showScreen;
+window.requestLeaveGame = requestLeaveGame;
+window.confirmLeaveGame = confirmLeaveGame;
 window.showHallOfFame = showHallOfFame;
 window.resetHallOfFame = resetHallOfFame;
 window.clearSave = clearSave;

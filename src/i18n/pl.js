@@ -61,6 +61,8 @@
       rules: "\uD83D\uDCDC Zasady gry",
       rulesTitle: "Zasady Sabacca",
       difficultyTitle: "Wybierz swoja sciezke",
+      leaveQuestion: "Wrócić do menu głównego?",
+      stay: "Graj dalej",
       mainMenu: "Menu główne",
       playAgain: "Zagraj ponownie",
     },

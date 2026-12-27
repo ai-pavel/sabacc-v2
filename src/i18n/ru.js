@@ -61,6 +61,8 @@
       rules: "\uD83D\uDCDC Правила игры",
       rulesTitle: "Правила игры в Сабакк",
       difficultyTitle: "Выбери свой путь",
+      leaveQuestion: "Выйти в главное меню?",
+      stay: "Остаться за столом",
       mainMenu: "Главное меню",
       playAgain: "Играть снова",
     },

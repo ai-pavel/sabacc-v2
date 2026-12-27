@@ -87,7 +87,10 @@ const convert = (card) => {
 
 const compile = (card) => {
   const m = card.match(/^(\d+)([cfps])\.jpg$/);
-  if (m) return `${m[1]} of ${STR.suits[m[2]]}`;
+  if (m) {
+    const suit = STR.suits[m[2]];
+    return i18n.active() === "EN" ? `${m[1]} of ${suit}` : `${suit} ${m[1]}`;
+  }
   const fm = card.match(/^([iqebdcas])([12])\.jpg$/);
   if (fm) {
     const name = STR.faceCards[fm[1]];

@@ -61,6 +61,8 @@
       rules: "\uD83D\uDCDC ゲームルール",
       rulesTitle: "サバックのルール",
       difficultyTitle: "道を選べ",
+      leaveQuestion: "メインメニューに戻りますか？",
+      stay: "ゲームを続ける",
       mainMenu: "メインメニュー",
       playAgain: "もう一度プレイ",
     },

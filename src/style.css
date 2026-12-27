@@ -1,12 +1,3 @@
-/* =============================================================================
-   Sabacc Tournament — styles
-   =============================================================================
-
-   Layout: a fixed-width (720px) game board centered horizontally and
-   vertically in the browser window. The body background (starfield) is
-   drawn once, centered, and does not repeat or scroll.
-   ========================================================================== */
-
 /* ----- Page body ----- */
 body {
   margin: 0;
@@ -217,9 +208,9 @@ a:hover {
   .menu-item:hover, .menu-item:focus-within { transform: none; }
 }
 
-/* Keep the fixed-width board reachable when the viewport is narrower. */
+/* Preserve the original credits layout on narrow viewports. */
 @media (max-width: 900px) {
-  body:has(.game-screen[style*="block"], .credits-screen[style*="block"]) { min-width: 900px; }
+  body:has(.credits-screen[style*="block"]) { min-width: 900px; }
 }
 
 /* ----- Round summary overlay ----- */
@@ -341,6 +332,36 @@ a:hover {
   .round-continue { margin-top: 10px; min-height: 40px; }
 }
 
+/* Confirm leaving the table */
+.leave-panel { width: min(490px, 94vw); }
+.leave-panel .round-summary-title { font-size: clamp(26px, 4vw, 34px); }
+.leave-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+.leave-actions button {
+  min-height: 48px;
+  padding: 10px;
+  font: 600 16px system-ui, sans-serif;
+  cursor: pointer;
+}
+.stay-button {
+  background: linear-gradient(110deg, #ffe1a1, #e59b47);
+  color: #321b0d;
+  border: 0;
+}
+.leave-button {
+  background: #10141d;
+  color: var(--gold);
+  border: 1px solid #bf955c99;
+}
+.leave-actions button:hover { filter: brightness(1.18); }
+@media (max-width: 450px) {
+  .leave-actions { grid-template-columns: 1fr; }
+}
+
 /* ----- Credits screen ----- */
 .credits-screen {
   position: fixed;
@@ -450,145 +471,332 @@ a:hover {
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
-/* ----- Top row: generator | interference field | log ----- */
-.game-top {
-  display: flex;
-  align-items: stretch;
-  width: 100%;
+/* Table and controls */
+.build-version {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  color: #f2d9ae;
+  background: #07090fbe;
+  padding: 3px 7px;
+  font: 11px/1.2 ui-monospace, monospace;
+  letter-spacing: .06em;
+  pointer-events: none;
 }
-
-/* Generator panel — uses gb.gif as its background (184x126 in original) */
-.generator-panel {
-  width: 184px;
-  flex-shrink: 0;
-  background: url(../assets/ui/gb.gif) no-repeat center center;
-  background-size: 100% 100%;
+body:has(.game-screen[style*="block"]) {
+  background-image: linear-gradient(#050811a1, #03060cd6), url(../assets/images/bg.jpg);
+}
+.game-screen {
+  --gold: #edbd7a;
+  --line: #edbd7a42;
+  --panel: linear-gradient(110deg, #191d26fc, #0b1019f5);
+  width: min(1100px, 96%);
+  padding: 16px 0 30px;
+  color: #fff3de;
+  font-variant-numeric: tabular-nums;
+}
+.game-screen * { box-sizing: border-box; min-width: 0; }
+.table-header, .action-bar {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 10px 4px;
-  box-sizing: border-box;
+  justify-content: space-between;
 }
-.generator-panel img {
-  margin: 4px 0;
+.table-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  margin-bottom: 15px;
 }
-/* Generator card display fields — sized via CSS, not HTML attributes */
-.gen-card {
-  width: 165px;
-  text-align: center;
-  font-size: 11px;
-}
-
-/* Interference field panel — uses ib.gif (128x128) */
-.field-panel {
-  flex: 0 1 360px;
-  background: url(../assets/ui/ib.gif) no-repeat center center;
-  background-size: 100% 100%;
+.table-brand, .table-target, .table-menu, .hand-total {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 10px;
-  box-sizing: border-box;
+  gap: 12px;
 }
-.field-label {
-  font-size: 12px;
-  color: yellow;
-  font-weight: bold;
-  margin-bottom: 8px;
+.table-brand {
+  font: 34px/1 Georgia, serif;
+  color: #ffebc7;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  text-shadow: 0 2px 10px #000;
 }
-.field-slots {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
+.table-brand svg { width: 58px; color: var(--gold); }
+.table-target { justify-self: end; color: var(--gold); font-size: 17px; font-weight: 600; }
+.table-target svg, .hand-total svg {
+  width: 24px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-.field-slots img {
-  width: 54px;
-  height: 78px;
-}
-.field-hint {
-  font-size: 10px;
-  color: #888;
-  margin: 6px 0 0;
-}
-/* Player's field drop zone — visual feedback when dragging over */
-.field-drop-zone {
-  border: 2px dashed transparent;
-  border-radius: 4px;
-  transition: border-color 0.2s;
-}
-.field-drop-zone.drag-over {
-  border-color: yellow;
-}
-#playerField {
+.table-menu, .action-buttons input {
+  border: 1px solid #bf955c99;
+  background: #10141de8;
+  color: var(--gold);
   cursor: pointer;
+  font: 600 16px system-ui, sans-serif;
+  padding: 0 20px;
+  height: 48px;
 }
-
-/* Event log + buttons */
-.log-panel {
-  flex: 1;
-  min-width: 0;
-  background: #99adc6;
+.table-menu { justify-self: start; height: 40px; font-size: 14px; }
+.table-menu::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(45deg);
+}
+.game-screen :focus-visible { outline: 2px solid #ffe1a1; outline-offset: 2px; }
+.game-top {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 2fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.game-top section {
   display: flex;
   flex-direction: column;
-  padding: 8px;
-  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
 }
-.log-panel textarea {
+.game-top h2 {
+  color: var(--gold);
+  font: 500 19px/1.2 Georgia, serif;
+  text-align: center;
+  margin: 0;
+}
+.game-top h2::first-letter { text-transform: uppercase; }
+.game-top .generator-panel {
+  background: linear-gradient(#080c16db, #080c16ad), url(../assets/ui/gb.gif) center / cover;
+  justify-content: space-between;
+}
+.gen-card {
+  color: #fff3de;
+  background: #090c14cc;
+  border: 1px solid var(--line);
+  width: 100%;
+  height: 27px;
+  padding: 0 6px;
+  font: 13px system-ui, sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+.gen-card::placeholder { color: #dbc19b; }
+.field-slots {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1vw, 13px);
+  margin: auto 0;
+}
+.field-slots > * { width: min(54px, 17%); }
+.field-slots img { display: block; aspect-ratio: 54 / 78; }
+#playerField { cursor: pointer; width: 100%; }
+.field-drop-zone { outline: 1px solid var(--gold); outline-offset: 3px; }
+.field-drop-zone.drag-over { outline: 3px solid #ffdb90; box-shadow: 0 0 20px #ffbf59aa; }
+.field-hint { margin: 0; color: #d0c9bf; font-size: 12px; text-align: center; }
+.game-top .log-panel {
+  position: relative;
+  align-items: stretch;
+  padding-right: 92px;
+  overflow: hidden;
+}
+.log-panel::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: calc(50% - 45px);
+  width: 68px;
+  height: 90px;
+  background: url(../assets/images/bith.jpg) right center no-repeat;
+  outline: 1px solid #c49e65;
+  outline-offset: 3px;
+}
+.log-panel h2 { text-align: left; }
+#eventLog {
+  width: 100%;
+  height: 90px;
   flex: 1;
   resize: none;
-  width: 100%;
-  box-sizing: border-box;
-}
-.action-buttons {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 8px;
-}
-
-/* ----- Event log textarea ----- */
-.eventLogStyle {
-  font-size: 11px;
-  background-color: #99adc6;
-  background-image: url(../assets/images/bith.jpg);
-  background-repeat: no-repeat;
-  background-position: right center;
-  color: #1a2332;
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  border: 1px solid #444;
-  line-height: 1.4;
-  padding: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 8px 4px 0 0;
+  font: 13px/1.5 system-ui, sans-serif;
+  color: #e7e1d9;
+  background: transparent;
+  scrollbar-color: #bf955c transparent;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
 }
 
-/* ----- Card table — uses table.jpg (717x218) ----- */
+/* Felt, inset brass rails and individual seats */
+.play-area {
+  border: 1px solid #c4985e;
+  background: #0b1019;
+  box-shadow: 0 12px 40px #0006;
+}
+.card-table, .tournament-scores {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
 .card-table {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  background: url(../assets/images/table.jpg) no-repeat center top;
-  background-size: 100% auto;
-  padding: 20px 10px;
-  box-sizing: border-box;
-  min-height: 218px;
+  position: relative;
+  background:
+    repeating-linear-gradient(42deg, transparent 0 2px, #fff1cb05 2px 3px),
+    repeating-linear-gradient(-42deg, transparent 0 2px, #020e0e0d 2px 3px),
+    radial-gradient(ellipse at 50% 48%, #20574d, #103c36 60%, #072323);
+  box-shadow: inset 0 0 40px #020908a8;
+  border-bottom: 1px solid #bd9356;
 }
-
+.card-table::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid #e4bf7f77;
+  border-radius: 24px;
+  outline: 1px solid #d6aa6e44;
+  outline-offset: 3px;
+  pointer-events: none;
+}
 .hand {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: center;
-  gap: 8px;
-  flex: 1;
+  gap: 9px;
+  padding: clamp(22px, 4vh, 40px) 0;
+  position: relative;
 }
+.hand + .hand::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  inset-block: 12%;
+  width: 1px;
+  background: linear-gradient(transparent, #edbd7a88, transparent);
+}
+.player-hand { background: linear-gradient(transparent, #e7bc6b1a, #f3be6912); }
 .hand-drawn, .hand-dealt {
   display: flex;
-  gap: 8px;
   justify-content: center;
+  gap: min(4cqw, 8px);
 }
 .hand img {
-  width: 50px;
-  height: 72px;
+  width: min(27cqw, 50px);
+  aspect-ratio: 50 / 72;
+  box-shadow: 0 4px 9px #020b0c66;
+}
+.hand img[src$="/blank.gif"] {
+  box-shadow: inset 0 0 0 1px #ebdcb02b;
+  background: #0619152e;
+  cursor: default;
+}
+.tournament-scores { background: var(--panel); }
+.score-cell {
+  display: grid;
+  grid-template-columns: 59px auto auto;
+  grid-template-rows: auto auto;
+  gap: 3px 8px;
+  padding: 15px 8px;
+  align-items: center;
+  justify-content: center;
+}
+.score-cell + .score-cell { border-left: 1px solid var(--line); }
+.score-cell img {
+  grid-row: span 2;
+  width: 55px;
+  height: 55px;
+  outline: 1px solid #bc955b80;
+  outline-offset: 2px;
+}
+.score-name {
+  grid-column: span 2;
+  align-self: end;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.score-value { font-size: 21px; font-weight: 600; justify-self: end; }
+.score-unit { color: #c6bbac; font-size: 12px; }
+#scoreCellPlayer {
+  box-shadow: inset 0 3px var(--gold);
+  background: #e8a54619;
+  color: #ffda94;
+}
+#playerAvatar { outline-color: var(--gold); }
+.action-bar {
+  margin-top: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--gold);
+  padding: 12px 14px 12px 22px;
+}
+.hand-total { font-size: 16px; }
+.hand-total strong { font: 600 26px system-ui, sans-serif; color: #ffda94; }
+.hand-goal { color: #c6bbac; }
+.action-buttons { display: flex; gap: 12px; }
+.action-buttons input { min-width: 146px; }
+#turnBtn { min-width: 218px; }
+#turnBtn:enabled, #turnBtn:disabled + #passBtn, .table-menu:hover, #passBtn:hover {
+  color: #321b0d;
+  background: linear-gradient(110deg, #ffe1a1, #e59b47);
+}
+.action-buttons input:enabled:hover { filter: brightness(1.13); }
+#turnBtn:disabled { opacity: .44; cursor: default; }
+
+@media (max-width: 950px) {
+  .score-cell { grid-template-columns: auto auto; gap: 2px 4px; padding: 10px 3px; }
+  .score-cell img { grid-column: span 2; grid-row: auto; justify-self: center; margin: 0 0 5px; }
+  .score-name { text-align: center; font-size: 13px; }
+  .game-top { grid-template-columns: 1fr 1.5fr 1.7fr; }
+  .game-top section { padding: 10px; }
+}
+@media (max-width: 760px) {
+  .table-brand { font-size: 21px; gap: 6px; }
+  .table-brand svg { width: 35px; }
+  .table-target, .table-menu { font-size: 13px; gap: 6px; }
+  .table-menu { padding-inline: 10px; height: auto; min-height: 40px; }
+  .game-top { grid-template-columns: 2fr 3fr; gap: 6px; }
+  .game-top .log-panel { grid-column: span 2; padding-block: 6px; gap: 3px; }
+  .log-panel h2 { font-size: 16px; }
+  #eventLog { height: 70px; flex: none; font-size: 12px; }
+  .action-bar { padding: 10px; }
+  .score-cell { grid-template-columns: 1fr 1fr; }
+  .action-buttons input, #turnBtn { min-width: 0; padding-inline: 18px; font-size: 15px; }
+  .hand-total { gap: 6px; }
+}
+@media (max-width: 540px) {
+  .game-screen { width: 96%; padding-top: 8px; }
+  .table-header { margin-bottom: 8px; }
+  .table-brand { font-size: 0; gap: 0; }
+  .table-brand svg { width: 46px; }
+  .table-target svg { width: 19px; }
+  .game-top h2 { font-size: 15px; }
+  .game-top section { padding: 8px 6px; gap: 6px; }
+  .gen-card { font-size: 11px; height: 24px; }
+  .field-slots { gap: 6px; }
+  .field-hint { font-size: 11px; }
+  .hand { padding: 16px 0; gap: 5px; }
+  .hand img { width: min(41cqw, 50px); }
+  .hand-drawn img:last-child[src$="/blank.gif"] { display: none; }
+  .hand-drawn:has(img:last-child:not([src$="/blank.gif"])) img { width: min(28cqw, 50px); }
+  .score-cell img { width: min(12vw, 55px); height: auto; aspect-ratio: 1; }
+  .score-value { font-size: 16px; }
+  .score-name { font-size: 11px; }
+  .score-unit { font-size: 10px; }
+  .action-bar { flex-direction: column; gap: 8px; padding: 7px 10px 10px; }
+  .hand-total strong { font-size: 21px; }
+  .action-buttons { width: 100%; display: grid; grid-template-columns: 3fr 2fr; gap: 8px; }
+  .action-buttons input, #turnBtn { padding-inline: 4px; height: 42px; }
+  .build-version { bottom: 2px; right: 4px; font-size: 10px; padding: 1px 4px; }
 }
 
 /* Card animations */
@@ -625,68 +833,6 @@ a:hover {
 }
 .player-hand img.dragging {
   opacity: 0.4;
-}
-
-/* ----- Avatar row ----- */
-.avatar-row {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  width: 100%;
-  background: url(../assets/ui/back3.gif);
-  padding: 10px 0;
-  box-sizing: border-box;
-}
-.avatar-row img {
-  width: 55px;
-  height: 55px;
-}
-
-/* ----- Tournament standings panel (under avatars) ----- */
-.tournament-panel {
-  width: 100%;
-  background: rgba(0, 0, 0, 0.55);
-  border-top: 1px solid #333;
-  padding: 6px 0 8px;
-  box-sizing: border-box;
-  text-align: center;
-}
-.tournament-title {
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: #cccc66;
-  text-transform: uppercase;
-  margin-bottom: 4px;
-}
-.tournament-scores {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  width: 100%;
-}
-.score-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 100px;
-}
-.score-name {
-  font-size: 12px;
-  color: yellow;
-  max-width: 180px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.score-value {
-  font-size: 22px;
-  font-weight: bold;
-  color: #ffe;
-}
-.score-unit {
-  font-size: 10px;
-  color: #999;
-  margin-left: 3px;
 }
 
 /* Settings, difficulty, rules and standings */
@@ -1015,10 +1161,9 @@ a:hover {
 }
 .toast {
   padding: 10px 20px;
-  border-radius: 6px;
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 14px;
-  color: #fff;
+  color: #fff3de;
   opacity: 0;
   transform: translateY(-20px);
   transition: opacity 0.3s, transform 0.3s;
@@ -1032,18 +1177,15 @@ a:hover {
   opacity: 1;
   transform: translateY(0);
 }
-.toast-info {
-  background: rgba(50, 50, 80, 0.9);
-  border: 1px solid #6666ff;
+.toast {
+  background: #10141df7;
+  border: 1px solid #bf955c99;
+  border-left: 3px solid #edbd7a;
+  border-radius: 0;
+  box-shadow: 0 6px 24px #0005;
 }
-.toast-success {
-  background: rgba(20, 80, 20, 0.9);
-  border: 1px solid #44aa44;
-}
-.toast-error {
-  background: rgba(80, 20, 20, 0.9);
-  border: 1px solid #aa4444;
-}
+.toast-success { color: #ffda94; }
+.toast-error { border-left-color: #f8a797; color: #f8a797; }
 
 /* ----- Alternate panel style (kept for completeness) ----- */
 .panelCellAlt {

@@ -31,7 +31,9 @@ check:
 
 build: clean
 	@mkdir _site
-	@cp -R index.html src assets _site/
+	@cp -R src assets _site/
+	@revision=$$(git rev-parse --short HEAD 2>/dev/null || echo dev); \
+		sed "s/v2 · dev/v2 · $$revision/" index.html > _site/index.html
 	@# The original uses uppercase DOS filenames and lowercase links.
 	@cd sabacc-v1/src && find . -type f | while IFS= read -r file; do \
 		set -e; \

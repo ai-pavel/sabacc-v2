@@ -17,7 +17,12 @@ function table(storage = new Map()) {
     if (!nodes.has(id)) nodes.set(id, element());
     return nodes.get(id);
   };
+  const listeners = new Map();
   const context = vm.createContext({
+    addEventListener(type, handler) { listeners.set(type, handler); },
+    removeEventListener(type, handler) {
+      if (listeners.get(type) === handler) listeners.delete(type);
+    },
     document: {
       readyState: "loading", getElementById: get, createElement: element,
       addEventListener() {}, querySelectorAll: () => [],
@@ -33,11 +38,11 @@ function table(storage = new Map()) {
   context.window = context;
   storage.set("sabacc-music", "off");
   storage.set("sabacc-sfx", "off");
-  for (const file of ["i18n/loader", "i18n/en", "rules", "game"]) {
+  for (const file of ["i18n/loader", "i18n/en", "i18n/ru", "rules", "game"]) {
     vm.runInContext(readFileSync(new URL(`../src/${file}.js`, import.meta.url), "utf8"), context);
   }
   return {
-    app: context, get, storage,
+    app: context, get, storage, listeners,
     saved: () => JSON.parse(storage.get("sabacc-save")),
     restore(state) {
       storage.set("sabacc-save", JSON.stringify(state));
@@ -149,4 +154,49 @@ test("new tournament after an unfinished one resets deck, opponents and points",
   assert.equal(state.deck.filter(c => c !== "0").length, 66);
   assert.ok(state.players.every(p => p.points === 0));
   assert.ok(state.players.slice(1).every(p => p.name && p.personality === "risktaker"));
+});
+
+test("table updates the hand total and restores the same opponent after switching language", () => {
+  const t = table();
+  t.app.startWithDifficulty("youngling");
+  assert.equal(t.get("handTotal").textContent, 2);
+  t.app.turn();
+  assert.equal(t.get("handTotal").textContent, 5);
+  const avatar = t.get("cpu1Avatar").src;
+  const next = table(t.storage);
+  next.app.i18n.set("RU");
+  next.app.continueGame();
+  assert.equal(next.get("cpu1Avatar").src, avatar);
+  assert.equal(next.get("scoreNameCpu1").textContent, "Человек");
+  assert.equal(next.get("handTotal").textContent, 5);
+  assert.equal(next.get("tableRound").textContent, "Раунд 1");
+  assert.match(next.get("tableTarget").textContent, /^100 /);
+  assert.equal(next.app.Sabacc.compile("1c.jpg"), "Монеты 1");
+});
+
+test("leaving the table requires confirmation and unload protection follows the active game", () => {
+  const { app, get, saved, listeners } = table();
+  assert.ok(!listeners.has("beforeunload"));
+  app.startWithDifficulty("youngling");
+  app.turn();
+  const before = saved();
+  const event = { preventDefault() { this.prevented = true; } };
+  listeners.get("beforeunload")(event);
+  assert.equal(event.prevented, true);
+  app.requestLeaveGame();
+  assert.equal(get("leaveGame").open, true);
+  get("leaveGame").close();
+  assert.ok(listeners.has("beforeunload"));
+  assert.deepEqual(saved(), before);
+  app.requestLeaveGame();
+  app.confirmLeaveGame();
+  assert.equal(get("leaveGame").open, false);
+  assert.equal(get("startPanel").style.display, "flex");
+  assert.ok(!listeners.has("beforeunload"));
+  assert.deepEqual(saved(), before);
+  app.continueGame();
+  assert.ok(listeners.has("beforeunload"));
+  app.pass();
+  app.requestLeaveGame();
+  assert.equal(get("leaveGame").open, false);
 });

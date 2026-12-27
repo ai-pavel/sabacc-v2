@@ -61,6 +61,8 @@
       rules: "\uD83D\uDCDC Règles du jeu",
       rulesTitle: "Règles du Sabacc",
       difficultyTitle: "Choisissez votre voie",
+      leaveQuestion: "Revenir au menu principal ?",
+      stay: "Continuer à jouer",
       mainMenu: "Menu principal",
       playAgain: "Rejouer",
     },
