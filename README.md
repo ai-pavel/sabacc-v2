@@ -1,23 +1,29 @@
 # 🎲 Sabacc Tournament
 
 <p align="center">
-  <img src="assets/social-preview.png" alt="Sabacc Tournament" width="800">
+  <a href="https://ai-pavel.github.io/sabacc-v2/">
+    <img src="assets/social-preview.png?v=7a8558c" alt="Sabacc Tournament — five players at the table, with a hand of 20 and the choice to draw or pass" width="800">
+  </a>
 </p>
 
-A 5-player Sabacc card game (you + 4 CPU opponents) set in the Star Wars
-universe, originally written in 2005 by Revan (idea + code) and
-Darth Favourite (graphics), and refactored for modern browsers. The
-ruleset is inspired by the Sabacc scene in James Luceno's novel
-*Agents of Chaos I: Hero's Trial*.
+<p align="center">
+  <a href="https://ai-pavel.github.io/sabacc-v2/"><strong>Play Sabacc Tournament</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://ai-pavel.github.io/sabacc-v2/sabacc-v1/">Play the 2005 original</a>
+</p>
 
-This is an anniversary remake of the original 2005 game. The original
-source code (formerly the separate
-[sabacc-v1](https://github.com/ai-pavel/sabacc-v1) repository) now lives
-in the [`sabacc-v1/`](sabacc-v1/) folder of this repo; rules and FAQ (in
-Russian) are in `sabacc-v1/Правила.txt` and `sabacc-v1/FAQ.txt`.
+Get as close to **+23 or −23** as you can. Draw another card, protect
+one from the generator, or pass and see how the other hands play out.
 
-Play online: https://ai-pavel.github.io/sabacc-v2/ (the 2005 original:
-https://ai-pavel.github.io/sabacc-v2/sabacc-v1/)
+Choose from five difficulty levels and face one to four CPU opponents.
+The game runs in your browser, supports ten languages and saves your
+tournament locally.
+
+This anniversary remaster brings back the 2005 Star Wars card game by
+Revan (design and code) and Darth Favourite (graphics). Its rules draw
+on the Sabacc scene in James Luceno’s *Agents of Chaos I: Hero’s Trial*.
+The [original source, Russian rules and FAQ](sabacc-v1/) are included
+in this repository.
 
 ## Quick start
 
@@ -37,7 +43,20 @@ Use `make dev PORT=9000` to change the port. Stop the server with Ctrl+C.
 | `make clean` | Delete the generated `_site/` directory |
 | `make help` | List commands |
 
-## Game loop pseudocode
+## At the table
+
+| Action | Control |
+| --- | --- |
+| Draw a card | **Draw Card** or Space |
+| Pass and reveal the hands | **Pass** or P |
+| Protect a card | Drag it to your interference field |
+| Return a protected card | Click it in the field |
+| Leave the table | **Main Menu** or Escape, then confirm |
+| Resume a saved tournament | **Continue** in the main menu |
+
+<details>
+<summary>Game loop pseudocode for a five-player tournament</summary>
+
 
 The following scheme traces every main function in `src/game.js`,
 showing how control flows from the main menu through a round and into
@@ -47,8 +66,10 @@ the next. Pure rule functions (no DOM access) are marked with `·`.
 INTRO VIDEO (autoplay on page load, dismiss after 6s or Skip button)
   skipIntro()                     ← hides #introVideo overlay
 
-MAIN MENU (HoMM-style left-aligned buttons)
-  gamer()                          ← "Start Game"
+MAIN MENU
+  continueGame()                   ← "Continue"
+  showDifficulty()                 ← "Start Game"
+    startWithDifficulty(key) → gamer()
   showScreen('settingsScreen')     ← "Settings"
   showRules()                      ← "Game Rules"
   showHallOfFame()                 ← "Hall of Fame"
@@ -58,7 +79,8 @@ MAIN MENU (HoMM-style left-aligned buttons)
 SETTINGS (sub-screen, persisted in localStorage)
   #nameInput                       ← player name (key: sabacc-player-name)
   #musicToggle (dropdown)          ← music on/off (key: sabacc-music)
-  #winThresholdSelect              ← 500 / 1000 / 2500 / 5000 (key: sabacc-win-threshold)
+  #musicVolume                     ← music volume
+  #sfxToggle                       ← sound effects
   #langSelect                      ← language picker (key: sabacc-lang)
   resetHallOfFame()                ← "Reset Hall of Fame"
 
@@ -73,7 +95,7 @@ CREDITS (rolling animation screen)
   showCredits()                     ← injects STR.credits.html, plays credits.mp3
 
 ────────────────────────────────────────────────────────────────────
-gamer()                              ← "Start Game" button
+gamer()                              ← start a tournament or deal the next round
 │ read playerName from #nameInput (default from STR.defaultPlayerName)
 │ savePlayerName() → localStorage
 │ reset per-round state for all players
@@ -82,7 +104,7 @@ gamer()                              ← "Start Game" button
 │ startMusic()
 │   · loadMusicPref() from localStorage; if "on": set #musicPlayer.src
 │ buildGameBoard()
-│   · generates card-table, field-slots, avatar-row, tournament-scores DOM
+│   · generates card-table, field-slots, tournament-scores DOM
 │   · seat order: cpu1, cpu2, human, cpu3, cpu4 (human in the middle)
 │ rollCpuFavorites()
 │   · rollFavorites() x4  →  players[1..4].favorites[] (10 cards each)
@@ -154,15 +176,13 @@ PASS (player clicks "Pass"):
 
 pass()                               ← onClick="pass()" on Pass
  │ players[0].passed = 1
- │ do:
- │   turn()                           ← keep playing CPUs until all pass
- │ while any CPU has passed != 1
+ │ while any CPU has passed != 1:
+ │   turn()
  │
  │ reveal all CPU face-down cards
  │ recompute all scores
  │
- │ toast round results:
- │   "Round over! <name1><result> | <name2><result> | ... | <name5><result>"
+ │ showRoundSummary() → wait for Continue → continueNextRound()
  │
  │ scoreRound()
  │   · isIdiotsArray() check for each player (Idiot + 2 + 3 = Pure Sabacc)
@@ -184,15 +204,13 @@ pass()                               ← onClick="pass()" on Pass
  │   · reset card images to blank/wallp, field images to field.gif
  │
  │ decideWinner(players.map(p => p.points))
- │   · find any player > WIN_THRESHOLD (configurable: 500/1000/2500/5000)
+ │   · find any player > WIN_THRESHOLD (preset: 100/500/1000/2500/5000)
  │   if no winner yet:
  │     gamer() → deal next round
  │   else:
- │     recordHallOfFame({ name, score, rounds, time })
- │     showEndScreen(winner)
- │       · victory: 🏆 "Victory!" / defeat: 🔙 "Defeat" / tie: 🧱 "Tie!"
- │       · show winner name, player's score, rounds, game time
- │       · buttons: "Main Menu" (resetGameState + showScreen) / "Play Again" (reload)
+ │     recordHallOfFame() for a human victory
+ │     clearSavedGame()
+ │     showEndScreen(winner) → Main Menu or Play Again
 
 ────────────────────────────────────────────────────────────────────
 PLAYER INTERFERENCE FIELD (drag and drop):
@@ -233,6 +251,8 @@ PURE RULE FUNCTIONS (no DOM access, exported for testing):
  · refreshCpuRaces()      → rebuild CPU_RACES from STR.cpuRaces (locale-aware)
 ```
 
+</details>
+
 ## Game loop
 
 ### 1. Main menu
@@ -247,46 +267,40 @@ Otherwise it highlights **Start Game**.
 - **Game Rules** shows a scrollable dark panel with the full rules
   (deck composition, scoring, generator, interference field, tournament).
 - **Hall of Fame** shows the top 10 tournament results (sortable by
-  score, rounds, or game time), persisted in `localStorage`.
+  score, rounds, Pure Sabaccs or game time), persisted in `localStorage`.
 - **Credits** opens a rolling credits animation with music.
 - **Exit Game** attempts to close the tab.
 
-Clicking **Start Game** calls `gamer()`, which hides the menu, builds the
-game board, starts the music (if enabled), rolls each CPU's "favorite
-cards" list, and deals the opening hands. The game timer starts on first
-launch.
-
 ### 2. Opponent selection
 
-`opps()` picks 4 distinct CPU races at random from 5 possible races using
-a Fisher–Yates shuffle. Race names are locale-dependent (translated in
-each `STR.cpuRaces` array). On language change, `CPU_RACES` is rebuilt
-via `refreshCpuRaces()` and the `i18n.onLocaleChange` hook.
+| Difficulty | CPU opponents | Points to exceed |
+| --- | ---: | ---: |
+| Youngling | 1 | 100 |
+| Padawan | 2 | 500 |
+| Knight | 3 | 1,000 |
+| Sith Lord | 4 | 2,500 |
+| Grand Master | 4 | 5,000 |
 
-CPU pass thresholds (fixed, not shown in rules — left as a game mystery):
-
-The threshold is the |score| at which that CPU stops drawing and passes.
-CPU avatars are assigned based on race index (`cpu1.gif` through
-`cpu5.gif`).
+Each opponent gets a distinct race drawn from a pool of five. Race sets
+the base pass threshold, and personality affects when the opponent draws.
 
 ### 3. Dealing
 
-`dealCards()` draws 2 cards each for all 5 players from a freshly built
+`dealCards()` draws two cards per player from a freshly built
 76-card deck. The player's cards are face up; CPU cards are face down
 (shown as `wallp.gif`). The event log is initialized with the player's
 name and a welcome message.
 
 ### 4. Turn structure
 
-Each click of **Next turn** runs `turn()`:
+Each click of **Draw Card** runs `turn()`:
 
-1. **All seats in table order** (cpu1, cpu2, human, cpu3, cpu4):
-   - CPUs draw a card if they haven't passed and |score| < threshold
+1. **Players act in seat order**
+   - Active CPUs decide whether to draw based on hand value and personality
    - Human draws a card into their first empty slot (2 → 3 → 4)
    - Bomb check runs after the human's draw
-2. **CPU interference-field AI** runs for all 4 CPUs — each CPU moves a
-   card to its interference field if that card matches its pre-rolled
-   favorites list
+2. **CPU interference-field AI** runs for each opponent, moving a
+   favorite card into the field if the field is empty
 3. **Generator** fires (`generate()`) — see below
 4. Final bomb check after the generator
 
@@ -319,10 +333,10 @@ generator's swaps.
 
 When the player clicks **Pass**, `pass()` runs:
 
-1. Sets `passed = 1` and keeps calling `turn()` until all 4 CPUs have
+1. Sets `passed = 1` and keeps calling `turn()` until all CPUs have
    passed
 2. Reveals all CPUs' face-down cards
-3. Shows a toast with each player's round result
+3. Shows **Round Results** and waits for **Continue**
 4. Calls `scoreRound()` to update tournament points and the standings
    panel
 5. Calls `resetRound()` to clear the board for the next round
@@ -337,7 +351,7 @@ Sign is irrelevant — |score| is what matters.
 |-------|--------|-------------|-----------------|
 | 0, > 23, < -23 | Bomb | -24 | -24 |
 | exactly ±23 (or Idiot's Array) | Pure Sabacc | +24 | +46 |
-| 1–22 or -22 to -1 | Valid | +|score| | +|score| |
+| 1–22 or -22 to -1 | Valid | Absolute score | Absolute score |
 
 **Round-leader bonus**: the single highest scorer in a round (when no one
 hit Pure Sabacc) gets an extra +roundPoints/2 added to their tournament
@@ -347,23 +361,13 @@ total. Ties for highest get no bonus.
 
 ### 9. Tournament end
 
-Tournament points accumulate across rounds. The first player to exceed
-the **win threshold** (configurable in Settings: 500, 1000, 2500, or
-5000) ends the tournament. If two players cross the threshold in the same
-round, the higher total wins; an exact tie triggers a tie.
+The tournament ends when at least one player exceeds the target for
+the selected difficulty. The highest total wins. Equal top scores result
+in a tie.
 
-When the tournament ends, the human player's result is recorded to the
-Hall of Fame (name, score, rounds, game time) and a dedicated **end
-screen** is shown:
-
-- **Victory** (🏆) — the human player won
-- **Defeat** (🔙) — a CPU opponent won
-- **Tie** (🧱) — the tournament ended in a tie
-
-The end screen shows the winner's name, the player's final score, rounds
-played, and game time. Two buttons are offered: **Main Menu** (resets
-game state and returns to the main menu) and **Play Again** (reloads the
-page).
+The final screen shows your score, rounds played, Pure Sabaccs and time.
+The Hall of Fame records your victories. Choose **Play Again** to start a
+fresh tournament at the same difficulty or **Main Menu** to return.
 
 ### 10. Cards
 
@@ -399,7 +403,8 @@ are automatically translated on locale change.
 index.html              Game page (intro video, main menu, settings,
                         rules, hall of fame, credits, game, end screen)
 src/
-  game.js               Game logic (pure rules + DOM coupling)
+  game.js               Game flow, rendering, audio and saves
+  rules.js              Deck, scoring, generator and CPU decisions
   style.css             Layout and theming
   i18n/
     loader.js           i18n registry + window.STR accessor + onLocaleChange hook
@@ -415,6 +420,7 @@ src/
     ja.js               Japanese (🇯🇵 日本語)
     zh.js               Simplified Chinese (🇨🇳 简体中文)
 assets/
+  social-preview.png    README cover and social preview
   cards/                76 card faces + blank.gif + field.gif + wallp.gif
   audio/                cantina.mp3 (in-game) + credits.mp3 (credits screen)
   avatars/              CPU race avatars (cpu1-5.gif) + default.gif + blank.gif
@@ -423,8 +429,9 @@ assets/
   video/                intro_video.mp4 (opening animation)
   prompts/              Video generation prompts
 test/
-  rules.test.js         Unit tests (run with `node --test`)
-analysis.md             Original 2005 code analysis and bug inventory
+  game.test.js          Game flow, saves and navigation
+  rules.test.js         Unit tests for game rules
+ANALYSIS.md             Original 2005 code analysis and bug inventory
 sabacc-v1/              Original 2005 game (formerly the sabacc-v1 repo)
 ```
 
