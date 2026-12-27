@@ -138,10 +138,7 @@
         "a bonus of +half their round points. Ties for highest get no bonus.</p>" +
 
         "<h3>The generator (randomizer pot)</h3>" +
-        "<p>After every turn the random generator picks two cards from the deck. " +
-        "If they differ, every player who holds the first card has it replaced " +
-        "with the second — across all hand slots and the interference field. " +
-        "If the two cards match, the generator fails and nothing happens.</p>" +
+        "<p>After each turn the generator targets one of the 76 cards. If it is in an unprotected hand slot, a different card from the remaining deck replaces it.</p>" +
         "<p>The two display fields at the top of the board show the card being " +
         "replaced (left) and its replacement (right).</p>" +
 

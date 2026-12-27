@@ -132,9 +132,7 @@
         "un bonus di +metà dei suoi punti. Parità = nessun bonus.</p>" +
 
         "<h3>Il generatore</h3>" +
-        "<p>Dopo ogni turno il generatore sceglie due carte. Se diverse, " +
-        "tutti i giocatori con la prima carta la vedono sostituita dalla seconda. " +
-        "Se uguali, non succede nulla.</p>" +
+        "<p>Dopo ogni turno il generatore sceglie una delle 76 carte. Se è in mano a un giocatore e non è protetta, viene sostituita con una carta diversa dal mazzo rimanente.</p>" +
         "<p>I due campi in cima al tabellone mostrano la carta sostituita (a sinistra) e la sua sostituzione (a destra).</p>" +
 
         "<h3>Campo di interferenza</h3>" +

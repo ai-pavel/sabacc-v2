@@ -23,11 +23,19 @@ https://ai-pavel.github.io/sabacc-v2/sabacc-v1/)
 
 Open `index.html` in any modern browser — no server or build step required.
 
-To run the unit tests:
+For local development, run `make dev` from the repository root. Python 3
+serves the game at http://127.0.0.1:8080/ and opens your default browser.
+Use `make dev PORT=9000` to change the port. Stop the server with Ctrl+C.
 
-```sh
-node --test
-```
+| Command | Purpose |
+| --- | --- |
+| `make run` | Start the local server without opening a browser |
+| `make dev` | Start the server and open the game |
+| `make test` | Run the Node.js tests (`node --test`) |
+| `make check` | Check JavaScript syntax and run the tests |
+| `make build` | Rebuild `_site/` for GitHub Pages, including the 2005 game |
+| `make clean` | Delete the generated `_site/` directory |
+| `make help` | List commands |
 
 ## Game loop pseudocode
 
@@ -116,7 +124,7 @@ turn()                               ← onClick="turn()" on Next turn
  │       · score ±23             →  toast "Pure Sabacc!", same
  │   else:
  │     cpuTurn(player, seatIdx)
- │       · cpuWantsToDraw(score, threshold)?  →  |score| < threshold && score != 0
+ │       · cpuWantsToDraw(score, threshold, personality)?
  │       if yes:
  │         · drawFromDeck → card, convert, compile
  │         · placeCard() → first empty slot 2→3→4
@@ -132,7 +140,7 @@ turn()                               ← onClick="turn()" on Next turn
  │ generate()                          ← the randomizer pot
  │   · pickGeneratorCards(deck) → { g1, g2 }  (g1 lookup, g2 drawn)
  │   · compile(g1) → q1, compile(g2) → q2
- │   · log "Random generator replaced card X with Y"
+ │   · log "Random generator replaced card X with Y" only on a hit
  │   · display q1, q2 in #genCard1, #genCard2
  │   · generatorSwap(hands, g1, g2) → swap across all 5 players
  │   · re-render any swapped card images
@@ -229,15 +237,13 @@ PURE RULE FUNCTIONS (no DOM access, exported for testing):
 
 ### 1. Main menu
 
-The main menu shows six HoMM-style buttons (left-aligned, with emoji
-prefixes): 🎲 **Start Game**, ⚙️ **Settings**, 📜 **Game Rules**, 🏆 **Hall
-of Fame**, 🎬 **Credits**, 🚪 **Exit Game**.
+The menu highlights **Continue** when a saved tournament is available.
+Otherwise it highlights **Start Game**.
 
-- **Start Game** launches a tournament immediately.
-- **Settings** opens a sub-screen with player name, music dropdown,
-  win-threshold dropdown (500/1000/2500/5000), language picker, and a
-  "Reset Hall of Fame" button. All settings are persisted in
-  `localStorage`.
+- **Start Game** opens the difficulty picker. Each preset sets the number
+  of opponents, personality pool and tournament target.
+- **Settings** controls player name, language, sound and music. You can
+  also clear the saved game or reset the Hall of Fame.
 - **Game Rules** shows a scrollable dark panel with the full rules
   (deck composition, scoring, generator, interference field, tournament).
 - **Hall of Fame** shows the top 10 tournament results (sortable by
@@ -284,18 +290,18 @@ Each click of **Next turn** runs `turn()`:
 3. **Generator** fires (`generate()`) — see below
 4. Final bomb check after the generator
 
-A CPU automatically passes when its 5th card slot fills or its |score|
-reaches its threshold. The player auto-passes when their 5th slot fills,
+A CPU passes with a full hand, a bomb or an Idiot's Array. Normally it
+stops at its race threshold. A folder stops two points earlier and a
+risk-taker two points later. A bluffer has a 50% chance to draw at
+the exact threshold. The player auto-passes when their 5th slot fills,
 or can click **Pass** at any time.
 
 ### 5. The generator (randomizer pot)
 
-After every turn, the random generator picks two cards (g1, g2) from the
-deck. If they differ, every player who holds g1 has it replaced with g2 —
-across all 5 slots and the interference field. If g1 == g2 the generator
-"fails" and nothing happens. The swap is logged and shown in the two
-generator text fields at the top of the board (left = replaced card,
-right = replacement).
+The generator targets one of all 76 cards and draws a different card
+from the remaining deck. The two fields show the target and replacement.
+Only unprotected cards in hands can change. A miss still consumes the
+draw, but only an actual swap plays a sound and appears in the log.
 
 ### 6. Interference field
 

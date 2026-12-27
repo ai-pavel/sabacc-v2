@@ -82,7 +82,7 @@
         const val = resolve(global.STR, key);
         if (val == null) return;
         if (el.tagName === "INPUT" && (el.type === "button" || el.type === "submit")) {
-          el.value = val;
+          el.value = el.classList.contains("menu-btn") ? val.replace(/^[^\p{L}\p{N}]+/u, "") : val;
         } else {
           el.textContent = val;
         }

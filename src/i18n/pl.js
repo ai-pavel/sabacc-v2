@@ -132,9 +132,7 @@
         "dostaje bonus +połowa swoich punktów. Remis = brak bonusu.</p>" +
 
         "<h3>Generator</h3>" +
-        "<p>Po każdej turze generator losuje dwie karty. Jeśli są różne, " +
-        "wszyscy gracze trzymający pierwszą kartę dostają zamianę na drugą. " +
-        "Jeśli takie same — nic się nie dzieje.</p>" +
+        "<p>Po każdej turze generator wybiera jedną z 76 kart. Jeśli gracz ma ją na ręce i karta nie jest chroniona, zastępuje ją inna karta z pozostałej talii.</p>" +
         "<p>Dwa pola u góry planszy pokazują zastępowaną kartę (po lewej) i jej zamiennik (po prawej).</p>" +
 
         "<h3>Pole interferencji</h3>" +

@@ -108,7 +108,6 @@ let currentDifficulty = "knight";
 let players = createPlayers();
 let interIdx = -1;
 let blankedImgId = "";
-let interSavedFile = "";
 
 function createPlayers() {
   const arr = Array.from({ length: NUM_PLAYERS }, () => ({
@@ -119,7 +118,7 @@ function createPlayers() {
     score: 0,
     points: 0,
     passed: 0,
-    fieldUsed: 0,
+    fieldUsed: 0, fieldFile: "",
     fieldValue: EMPTY,
     favorites: Array(10).fill("jpg"),
     personality: "normal",
@@ -292,6 +291,8 @@ const checkBomb = () => {
   if (isIdiotsArray(p.cards, p.fieldValue)) {
     showToast(STR.toast.idiotsArray || "Idiot's Array!", "success");
     SFX.idiotsArray();
+    $("turnBtn").disabled = true;
+    p.passed = 1; bomb = 1; return;
   }
 
   if (sc === 0 || sc > PURE_SABACC || sc < -PURE_SABACC) {
@@ -344,28 +345,37 @@ let pendingRoundEnd = null;
 const showRoundSummary = () => {
   const rows = SEAT_ORDER.map((pIdx) => {
     const p = players[pIdx];
-    const handCards = p.cardFiles
+    const handCards = p.cardFiles.map((f) => f === "field.gif" ? p.fieldFile : f)
       .filter((f) => f !== "jpg" && f !== "field.gif" && f !== "0")
-      .map((f) => compile(f))
+      .map((file) => {
+        const card = file.match(/^(\d+)([cfps])\.jpg$/);
+        return card ? `${STR.suits[card[2]]} ${card[1]}` : compile(file);
+      })
       .join(", ");
-    return `<tr><td>${p.name}</td><td>${handCards || "—"}</td><td>${p.score}</td><td>${msg(p.score)}</td></tr>`;
+    const array = isIdiotsArray(p.cards, p.fieldValue);
+    const { roundPoints } = evaluateRound(p.score, { idiotsArray: array });
+    const status = roundPoints === 24 ? "round-pure" : roundPoints < 0 ? "round-bomb" : "";
+    const name = p.name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    return `<tr class="${p.isHuman ? "round-human " : ""}${status}">` +
+      `<td>${name}</td><td>${handCards || "—"}</td><td>${p.score}</td>` +
+      `<td>${array ? STR.roundResult.pureSabacc : msg(p.score)}</td></tr>`;
   }).join("");
 
   const container = $("roundSummaryTable");
   if (container) {
     container.innerHTML =
-      `<table>` +
+      `<table><thead>` +
       `<tr><th>${STR.hof.name}</th><th>${STR.roundSummary.hand}</th><th>${STR.hof.score}</th><th>${STR.roundSummary.result}</th></tr>` +
-      rows +
-      `</table>`;
+      `</thead><tbody>${rows}</tbody></table>`;
   }
   // Apply i18n to the overlay's data-i18n elements
   if (typeof i18n !== "undefined") i18n.apply();
-  $("roundSummary").style.display = "flex";
+  $("roundSummary").showModal();
+  $("roundSummaryTable").scrollTop = 0;
 };
 
 const continueNextRound = () => {
-  $("roundSummary").style.display = "none";
+  $("roundSummary").close();
   if (!pendingRoundEnd) return;
   const { fn, args } = pendingRoundEnd;
   pendingRoundEnd = null;
@@ -378,7 +388,7 @@ const continueNextRound = () => {
 
 const placeCard = (p, seatIdx, value, cardFile, cardName) => {
   for (let s = 2; s <= 4; s++) {
-    if (p.cards[s] === EMPTY) {
+    if (p.cards[s] === EMPTY && p.cardFiles[s] !== "field.gif") {
       p.cards[s] = value;
       p.cardFiles[s] = cardFile;
       const imgEl = $(cardId(seatIdx, s));
@@ -395,7 +405,7 @@ const placeCard = (p, seatIdx, value, cardFile, cardName) => {
 const cpuTurn = (p, seatIdx) => {
   if (p.passed === 1) return;
   const threshold = cpuPassThreshold(p.race);
-  if (!cpuWantsToDraw(p.score, threshold, p.personality)) {
+  if (isIdiotsArray(p.cards, p.fieldValue) || !cpuWantsToDraw(p.score, threshold, p.personality)) {
     logMessage(STR.log.cpuPasses.replace("{race}", p.name));
     SFX.pass();
     p.passed = 1;
@@ -435,6 +445,7 @@ const humanTurn = () => {
 };
 
 const turn = () => {
+  if (pendingRoundEnd) return;
   logMessage(STR.log.separator);
   const humanSeat = SEAT_ORDER.indexOf(0);
   for (let s = 0; s < NUM_PLAYERS; s++) {
@@ -455,8 +466,9 @@ const turn = () => {
 };
 
 const pass = () => {
+  if (pendingRoundEnd) return;
   players[0].passed = 1;
-  do { turn(); } while (players.some((p) => !p.isHuman && p.passed !== 1));
+  while (players.some((p) => !p.isHuman && !p.passed)) turn();
 
   const humanSeat = SEAT_ORDER.indexOf(0);
   for (let s = 0; s < NUM_PLAYERS; s++) {
@@ -510,6 +522,7 @@ const dealCards = () => {
     const b = drawFromDeck(deck);
     p.cardFiles[0] = a; p.cardFiles[1] = b;
     p.cards[0] = convert(a); p.cards[1] = convert(b);
+    p.score = scoreHand(p.cards, p.fieldValue);
     const seatIdx = SEAT_ORDER.indexOf(i);
     if (p.isHuman) {
       setImg(cardId(seatIdx, 0), `assets/cards/${a}`);
@@ -538,15 +551,19 @@ const showDifficulty = () => {
   if (!container) return;
   container.innerHTML = "";
   const presets = Object.entries(DIFFICULTY_PRESETS);
-  for (const [key, preset] of presets) {
-    const btn = document.createElement("div");
+  for (const [index, [key, preset]] of presets.entries()) {
+    const btn = document.createElement("button");
+    btn.type = "button";
     btn.className = "diff-btn";
     btn.onclick = () => startWithDifficulty(key);
-    const label = STR.difficulty[key] || key;
+    const label = (STR.difficulty[key] || key).replace(/^[^\p{L}\p{N}]+/u, "");
     const desc = STR.difficulty[key + "Desc"] || "";
     btn.innerHTML =
-      `<div class="diff-name">${label}</div>` +
-      (desc ? `<div class="diff-desc">${desc}</div>` : "");
+      `<span class="diff-rank" aria-hidden="true">${["I", "II", "III", "IV", "V"][index]}</span>` +
+      `<span class="diff-name">${label}</span>` +
+      `<span class="diff-target" title="${STR.ui.winThreshold} ${preset.winThreshold}">` +
+      `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#cupIcon"/></svg>${preset.winThreshold} ${STR.uiGame.tournamentPoints}</span>` +
+      `<span class="diff-desc">${desc}</span>`;
     container.appendChild(btn);
   }
   if (typeof i18n !== "undefined") i18n.apply();
@@ -556,6 +573,7 @@ const showDifficulty = () => {
 const startWithDifficulty = (key) => {
   const preset = DIFFICULTY_PRESETS[key];
   if (!preset) return;
+  resetGameState();
   currentDifficulty = key;
   // Apply CPU count
   setCpuCount(preset.cpus);
@@ -573,9 +591,9 @@ const startWithDifficulty = (key) => {
 
 const gamer = () => {
   for (const p of players) {
-    p.passed = 0; p.fieldUsed = 0; p.fieldValue = EMPTY; p.score = 0;
+    p.passed = 0; p.fieldUsed = 0; p.fieldFile = ""; p.fieldValue = EMPTY; p.score = 0;
   }
-  bomb = 0; interIdx = -1; blankedImgId = ""; interSavedFile = "";
+  bomb = 0; interIdx = -1; blankedImgId = "";
 
   if (gameStartTime === 0) { gameStartTime = Date.now(); roundCount = 1; pureSabaccCount = 0; }
 
@@ -598,13 +616,14 @@ const gamer = () => {
   }
   rollCpuFavorites();
   dealCards();
+  autoSave();
   setupDragAndDrop();
 };
 
 const resetRound = () => {
-  bomb = 0; interIdx = -1; blankedImgId = ""; interSavedFile = "";
+  bomb = 0; interIdx = -1; blankedImgId = "";
   for (const p of players) {
-    p.fieldValue = EMPTY; p.fieldUsed = 0; p.score = 0; p.passed = 0;
+    p.fieldValue = EMPTY; p.fieldUsed = 0; p.fieldFile = ""; p.score = 0; p.passed = 0;
     p.cards = [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY];
     p.cardFiles = ["jpg", "jpg", "jpg", "jpg", "jpg"];
     p.favorites = Array(10).fill("jpg");
@@ -660,7 +679,8 @@ const cpuInterAI = (p, seatIdx) => {
       if (p.cardFiles[ij] === p.favorites[aj]) {
         const savedValue = p.cards[ij];
         const savedLoc = p.cardFiles[ij];
-        p.cards[ij] = 0;
+        p.cards[ij] = EMPTY;
+        p.fieldFile = savedLoc;
         p.cardFiles[ij] = "field.gif";
         const cardName = compile(savedLoc);
         const toOppField = STR.alt.cardToOpponentField.replace("{card}", cardName);
@@ -684,39 +704,42 @@ const moveToField = (slotIdx) => {
   const p = players[0];
   const humanSeat = SEAT_ORDER.indexOf(0);
   const clickedImgId = cardId(humanSeat, slotIdx);
-  if (p.cards[slotIdx] === EMPTY) return;
+  if (!Number.isInteger(slotIdx) || slotIdx < 0 || slotIdx >= 5 || p.cards[slotIdx] === EMPTY) return;
   if (p.fieldValue !== EMPTY) { showToast(STR.toast.fieldOccupied, "error"); return; }
   p.fieldValue = p.cards[slotIdx];
-  interIdx = slotIdx; blankedImgId = clickedImgId; interSavedFile = p.cardFiles[slotIdx];
+  interIdx = slotIdx; blankedImgId = clickedImgId; p.fieldFile = p.cardFiles[slotIdx];
   const cardName = compile(p.cardFiles[slotIdx]);
   const toYourField = STR.alt.cardToYourField.replace("{card}", cardName);
   setImg(fieldId(humanSeat), `assets/cards/${p.cardFiles[slotIdx]}`);
   setAlt(fieldId(humanSeat), toYourField);
   setAlt(clickedImgId, toYourField);
   $(clickedImgId).src = ASSET.field;
-  p.cardFiles[slotIdx] = "jpg";
-  p.cards[slotIdx] = 0;
+  p.cardFiles[slotIdx] = "field.gif";
+  p.cards[slotIdx] = EMPTY;
+  autoSave();
 };
 
 const retrieveFromField = () => {
   const p = players[0];
   const humanSeat = SEAT_ORDER.indexOf(0);
   if (p.fieldValue === EMPTY) { showToast(STR.toast.nothingToRetrieve, "error"); return; }
-  if (p.cards[interIdx] === 0) p.cards[interIdx] = p.fieldValue;
-  p.cardFiles[interIdx] = interSavedFile;
-  const cardName = compile(interSavedFile);
+  if (interIdx < 0 || !p.fieldFile) return;
+  p.cards[interIdx] = p.fieldValue;
+  p.cardFiles[interIdx] = p.fieldFile;
+  const cardName = compile(p.fieldFile);
   setImg(fieldId(humanSeat), ASSET.field);
   setAlt(fieldId(humanSeat), STR.alt.yourField);
   setAlt(cardId(humanSeat, interIdx), cardName);
-  $(blankedImgId).src = `assets/cards/${interSavedFile}`;
-  p.fieldValue = EMPTY; interIdx = -1; blankedImgId = ""; interSavedFile = "";
+  $(blankedImgId).src = `assets/cards/${p.fieldFile}`;
+  p.fieldValue = EMPTY; p.fieldFile = ""; interIdx = -1; blankedImgId = "";
+  autoSave();
 };
 
 // Drag and drop handlers
 const onCardDragStart = (e) => {
   const slotIdx = Number(e.currentTarget.dataset.slot);
   const p = players[0];
-  if (p.cards[slotIdx] === EMPTY || p.cards[slotIdx] === 0) { e.preventDefault(); return; }
+  if (p.cards[slotIdx] === EMPTY) { e.preventDefault(); return; }
   e.dataTransfer.setData("text/plain", String(slotIdx));
   e.dataTransfer.effectAllowed = "move";
   e.currentTarget.classList.add("dragging");
@@ -755,12 +778,12 @@ const generate = () => {
   if (!picked) { logMessage(STR.log.generatorDeckDepleted); return; }
   const { g1, g2 } = picked;
   const q1 = compile(g1); const q2 = compile(g2);
-  logMessage(STR.log.generatorReplaced.replace("{g1}", q1).replace("{g2}", q2));
   $("genCard1").value = q1; $("genCard2").value = q2;
   const hands = {};
   for (let i = 0; i < NUM_PLAYERS; i++) hands[`p${i}`] = { locs: players[i].cardFiles, cards: players[i].cards };
   const result = generatorSwap(hands, g1, g2);
-  if (!result.swapped) return;
+  if (!players.some((_, i) => result[`p${i}`].changed)) { updateScore(); return; }
+  logMessage(STR.log.generatorReplaced.replace("{g1}", q1).replace("{g2}", q2));
   SFX.swap();
   for (let i = 0; i < NUM_PLAYERS; i++) {
     const r = result[`p${i}`]; const seatIdx = SEAT_ORDER.indexOf(i);
@@ -768,6 +791,7 @@ const generate = () => {
       for (let s = 0; s < r.locs.length; s++) {
         if (r.locs[s] === g2) {
           const imgEl = $(cardId(seatIdx, s));
+          if (i !== 0 && s < 2) continue;
           setImg(cardId(seatIdx, s), `assets/cards/${g2}`);
           setAlt(cardId(seatIdx, s), q2);
           if (imgEl) { imgEl.classList.remove("card-swap"); void imgEl.offsetWidth; imgEl.classList.add("card-swap"); }
@@ -807,9 +831,10 @@ const setMusic = (val) => {
     }
   }
 };
-const loadMusicVolume = () => { try { const v = Number(localStorage.getItem(VOLUME_KEY)); return isNaN(v) ? 50 : v; } catch { return 50; } };
+const loadMusicVolume = () => { try { const v = Number(localStorage.getItem(VOLUME_KEY) ?? 50); return isNaN(v) ? 50 : v; } catch { return 50; } };
 const setMusicVolume = (val) => {
   const n = Number(val) / 100;
+  $("volumeValue").value = val + "%";
   try { localStorage.setItem(VOLUME_KEY, val); } catch {}
   const mp = $("musicPlayer"); if (mp) mp.volume = n;
   const ca = $("creditsAudio"); if (ca) ca.volume = n;
@@ -871,8 +896,8 @@ const refreshAudioSettings = () => {
 
 const setupKeyboard = () => {
   document.addEventListener("keydown", (e) => {
-    if ($("game").style.display !== "block") return;
-    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    if (pendingRoundEnd || $("game").style.display !== "block") return;
+    if (e.key !== "Escape" && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     if (e.code === "Space") { e.preventDefault(); if (!$("turnBtn").disabled) turn(); }
     else if (e.key === "p" || e.key === "P") { e.preventDefault(); pass(); }
     else if (e.key === "Escape") { e.preventDefault(); autoSave(); showScreen("startPanel"); }
@@ -931,13 +956,25 @@ const continueGame = () => {
   cpuPersonalities = s.cpuPersonalities || [];
   currentDifficulty = s.difficulty || "knight";
   opponentsRolled = s.opponentsRolled || false;
+  if (VALID_THRESHOLDS.includes(s.winThreshold)) WIN_THRESHOLD = window.Sabacc.WIN_THRESHOLD = s.winThreshold;
+  window._difficultyPool = DIFFICULTY_PRESETS[currentDifficulty]?.personalityPool;
   deck = s.deck || buildDeck();
   bomb = s.bomb || 0;
-  interIdx = -1; blankedImgId = ""; interSavedFile = "";
+  interIdx = -1; blankedImgId = "";
 
   // Restore players
   players = s.players.map((p) => ({ ...p, cards: [...p.cards], cardFiles: [...p.cardFiles], favorites: [...p.favorites] }));
   players[0].isHuman = true;
+  // Older saves retained only the protected value, not the original suit.
+  for (const p of players) {
+    if (p.fieldValue === EMPTY || p.fieldFile) continue;
+    const slot = p.cardFiles.findIndex((f, i) => f === "field.gif" || (f === "jpg" && p.cards[i] === 0));
+    if (slot < 0) continue;
+    p.fieldFile = buildDeck().find((f) => convert(f) === p.fieldValue && !deck.includes(f)
+      && !players.some((other) => other.cardFiles.includes(f) || other.fieldFile === f));
+    p.cards[slot] = EMPTY;
+    p.cardFiles[slot] = "field.gif";
+  }
 
   // Restore CPU count if different
   const numCpus = players.length - 1;
@@ -958,23 +995,20 @@ const continueGame = () => {
   for (let s = 0; s < NUM_PLAYERS; s++) {
     const p = playerAt(s);
     for (let slot = 0; slot <= 4; slot++) {
-      if (p.cardFiles[slot] && p.cardFiles[slot] !== "jpg" && p.cardFiles[slot] !== "field.gif") {
-        if (p.isHuman || slot < 2) {
-          // Human cards always face up; CPU dealt cards face down until round end
-          setImg(cardId(s, slot), p.isHuman ? `assets/cards/${p.cardFiles[slot]}` : ASSET.wallp);
-        } else {
-          setImg(cardId(s, slot), p.isHuman ? `assets/cards/${p.cardFiles[slot]}` : ASSET.blank);
-        }
-        setAlt(cardId(s, slot), p.isHuman ? compile(p.cardFiles[slot]) : "");
+      const file = p.cardFiles[slot];
+      if (file === "jpg") continue;
+      const hidden = !p.isHuman && slot < 2;
+      setImg(cardId(s, slot), file === "field.gif" ? ASSET.field : hidden ? ASSET.wallp : `assets/cards/${file}`);
+      setAlt(cardId(s, slot), hidden || file === "field.gif" ? "" : compile(file));
+    }
+    if (p.fieldValue !== EMPTY && p.fieldFile) {
+      setImg(fieldId(s), `assets/cards/${p.fieldFile}`);
+      setAlt(fieldId(s), compile(p.fieldFile));
+      if (p.isHuman) {
+        interIdx = p.cardFiles.indexOf("field.gif");
+        blankedImgId = cardId(humanSeat, interIdx);
       }
     }
-    // Restore field images
-    if (p.fieldValue !== EMPTY && p.cardFiles) {
-      const fieldCard = p.cardFiles.find((f) => f !== "jpg" && f !== "field.gif" && f);
-      // Field is rendered by cpuInterAI on next turn; for now show field.gif
-    }
-    setImg(fieldId(s), ASSET.field);
-    setAlt(fieldId(s), s === humanSeat ? STR.alt.yourField : STR.alt.opponentField);
 
     // Restore tournament panel
     const nameEl = $(scoreNameId(s)); const valEl = $(scoreValueId(s));
@@ -990,7 +1024,7 @@ const continueGame = () => {
   }
 
   // Log current state
-  $("eventLog").value = STR.log.roundHeader.replace("{n}", game);
+  $("eventLog").value = STR.log.roundHeader.replace("{n}", roundCount);
   updateScore();
   updateTournamentPanel();
   $("turnBtn").disabled = (players[0].passed === 1);
@@ -1010,6 +1044,7 @@ const showScreen = (id) => {
   for (const el of document.querySelectorAll(".screen")) el.style.display = "none";
   const target = $(id);
   if (!target) return;
+  if (id === "startPanel") $("continueBtn").style.display = hasSavedGame() ? "block" : "none";
   if (target.classList.contains("game-screen") || target.classList.contains("credits-screen")) target.style.display = "block";
   else target.style.display = "flex";
 };
@@ -1042,24 +1077,26 @@ const formatTime = (ms) => {
 const showEndScreen = (winner) => {
   const humanWon = winner.index === 0;
   const isTie = winner.tie;
-  $("endEmoji").textContent = isTie ? STR.end.tieEmoji : (humanWon ? STR.end.victoryEmoji : STR.end.defeatEmoji);
-  $("endTitle").textContent = isTie ? STR.end.tie : (humanWon ? STR.end.victory : STR.end.defeat);
+  const outcome = isTie ? "tie" : humanWon ? "victory" : "defeat";
+  $("endScreen").dataset.outcome = outcome;
+  $("endTitle").textContent = STR.end[outcome];
   if (isTie) $("endWinner").textContent = STR.end.tieMessage;
   else if (humanWon) $("endWinner").textContent = STR.end.youWin;
   else $("endWinner").textContent = STR.end.youLose.replace("{name}", players[winner.index].name);
   const time = Date.now() - gameStartTime;
-  $("endStats").innerHTML =
-    STR.end.yourScore.replace("{score}", players[0].points) + "<br>" +
-    STR.end.rounds.replace("{rounds}", roundCount) + "<br>" +
-    STR.end.pureSabaccs.replace("{count}", pureSabaccCount) + "<br>" +
-    STR.end.gameTime.replace("{time}", formatTime(time));
+  $("endStats").innerHTML = [
+    STR.end.yourScore.replace("{score}", `<strong>${players[0].points}</strong>`),
+    STR.end.rounds.replace("{rounds}", `<strong>${roundCount}</strong>`),
+    STR.end.pureSabaccs.replace(/{count}(.*)$/, `<strong>${pureSabaccCount}$1</strong>`),
+    STR.end.gameTime.replace("{time}", `<strong>${formatTime(time)}</strong>`),
+  ].map(stat => `<div>${stat}</div>`).join("");
   showScreen("endScreen");
 };
 
 const resetGameState = () => {
   game = 0; gameStartTime = 0; roundCount = 0; pureSabaccCount = 0; opponentsRolled = false;
   players = createPlayers();
-  deck = buildDeck(); bomb = 0; interIdx = -1; blankedImgId = ""; interSavedFile = "";
+  deck = buildDeck(); bomb = 0; interIdx = -1; blankedImgId = "";
 };
 
 const playAgain = () => {
@@ -1087,7 +1124,13 @@ const renderHallOfFame = () => {
   const container = $("hofTable");
   if (!container) return;
   const data = loadHallOfFame();
-  if (data.length === 0) { container.innerHTML = `<p class="hof-empty">${STR.hof.empty}</p>`; return; }
+  if (data.length === 0) {
+    container.innerHTML =
+      `<div class="hof-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#cupIcon"/></svg>` +
+      `<p>${STR.hof.empty}</p><button type="button" onclick="showDifficulty()">` +
+      STR.ui.startGame.replace(/^[^\p{L}\p{N}]+/u, "") + "</button></div>";
+    return;
+  }
   const sorted = [...data].sort((a, b) => {
     if (hofSortKey === "score") return b.score - a.score;
     if (hofSortKey === "rounds") return b.rounds - a.rounds;
@@ -1095,22 +1138,29 @@ const renderHallOfFame = () => {
     if (hofSortKey === "time") return a.time - b.time;
     return 0;
   }).slice(0, HOF_MAX);
-  const rows = sorted.map((e, i) =>
-    `<tr><td>${i + 1}</td><td>${e.name}</td><td>${e.score}</td><td>${e.rounds}</td><td>${e.pureSabaccs || 0}</td><td>${formatTime(e.time)}</td></tr>`
-  ).join("");
-  const sortAttr = (key) => key === hofSortKey ? ' class="sort-active"' : "";
+  const headings = ["score", "rounds", "pureSabaccs", "time"].map((key) => {
+    const direction = key === "time" ? "ascending" : "descending";
+    const sort = key === hofSortKey ? ` aria-sort="${direction}"` : "";
+    return `<th${sort}><button type="button" onclick="hofSort('${key}')">${STR.hof[key]}</button></th>`;
+  });
   container.innerHTML =
-    `<table class="hof-table"><tr>` +
-    `<th>${STR.hof.rank}</th><th>${STR.hof.name}</th>` +
-    `<th${sortAttr("score")} onclick="hofSort('score')">${STR.hof.score}</th>` +
-    `<th${sortAttr("rounds")} onclick="hofSort('rounds')">${STR.hof.rounds}</th>` +
-    `<th${sortAttr("pureSabaccs")} onclick="hofSort('pureSabaccs')">${STR.hof.pureSabaccs}</th>` +
-    `<th${sortAttr("time")} onclick="hofSort('time')">${STR.hof.time}</th>` +
-    `</tr>${rows}</table>`;
+    `<table class="hof-table"><thead><tr><th>${STR.hof.rank}</th><th>${STR.hof.name}</th>` +
+    headings.join("") + "</tr></thead><tbody></tbody></table>";
+  const body = container.querySelector("tbody");
+  sorted.forEach((entry, index) => {
+    const row = body.insertRow();
+    for (const value of [index + 1, entry.name, entry.score, entry.rounds, entry.pureSabaccs || 0, formatTime(entry.time)]) {
+      row.insertCell().textContent = value;
+    }
+  });
 };
 
 const showHallOfFame = () => { renderHallOfFame(); showScreen("hofScreen"); };
-const hofSort = (key) => { hofSortKey = key; renderHallOfFame(); };
+const hofSort = (key) => {
+  hofSortKey = key;
+  renderHallOfFame();
+  document.querySelector("#hofTable [aria-sort] button").focus({ preventScroll: true });
+};
 const resetHallOfFame = () => { if (confirm(STR.hof.resetConfirm)) { saveHallOfFame([]); renderHallOfFame(); } };
 
 // -----------------------------------------------------------------------------

@@ -132,9 +132,7 @@
         "reçoit un bonus de +la moitié de ses points. Les égalités n'ont pas de bonus.</p>" +
 
         "<h3>Le générateur</h3>" +
-        "<p>Après chaque tour le générateur choisit deux cartes. Si elles diffèrent, " +
-        "tous les joueurs tenant la première la voient remplacée par la seconde. " +
-        "Si elles sont identiques, rien ne se passe.</p>" +
+        "<p>Après chaque tour, le générateur choisit une des 76 cartes. Si elle est dans une main et sans protection, une autre carte de la pioche la remplace.</p>" +
         "<p>Les deux champs en haut du plateau affichent la carte remplacée (à gauche) et son remplacement (à droite).</p>" +
 
         "<h3>Champ d'interférence</h3>" +

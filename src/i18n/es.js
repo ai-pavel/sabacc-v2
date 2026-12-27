@@ -132,9 +132,7 @@
         "recibe un bonus de +la mitad de sus puntos. Empates no reciben bonus.</p>" +
 
         "<h3>El generador</h3>" +
-        "<p>Después de cada turno el generador elige dos cartas de la baraja. " +
-        "Si son distintas, todos los jugadores que tengan la primera carta la ven " +
-        "reemplazada por la segunda. Si coinciden, no pasa nada.</p>" +
+        "<p>Tras cada turno, el generador elige una de las 76 cartas. Si está en una mano sin protección, la sustituye por otra del mazo restante.</p>" +
         "<p>Los dos campos en la parte superior del tablero muestran la carta reemplazada (izquierda) y su reemplazo (derecha).</p>" +
 
         "<h3>Campo de interferencia</h3>" +

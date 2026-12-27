@@ -132,9 +132,7 @@
         "+die Hälfte seiner Punkte als Bonus. Bei Gleichstand kein Bonus.</p>" +
 
         "<h3>Der Generator</h3>" +
-        "<p>Nach jedem Zug wählt der Generator zwei Karten. Sind sie verschieden, " +
-        "wird die erste bei allen Spielern durch die zweite ersetzt. " +
-        "Sind sie gleich, passiert nichts.</p>" +
+        "<p>Nach jedem Zug wählt der Generator eine der 76 Karten aus. Liegt sie ungeschützt auf der Hand, wird sie durch eine andere Karte aus dem restlichen Stapel ersetzt.</p>" +
         "<p>Die zwei Felder oben auf dem Brett zeigen die ersetzte Karte (links) und ihren Ersatz (rechts).</p>" +
 
         "<h3>Interferenzfeld</h3>" +

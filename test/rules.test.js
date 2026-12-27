@@ -877,3 +877,25 @@ test("pickGeneratorCards with 0 live cards returns null", () => {
   const deck = buildDeck().map(() => "0");
   assert.equal(pickGeneratorCards(deck), null);
 });
+
+test("personality thresholds apply to both signs and respect bomb and pure hands", () => {
+  for (const sign of [-1, 1]) {
+    for (let threshold = 15; threshold <= 19; threshold++) {
+      for (const [type, offset] of [["folder", -2], ["normal", 0], ["risktaker", 2]]) {
+        const limit = threshold + offset;
+        assert.ok(cpuWantsToDraw(sign * (limit - 1), threshold, type));
+        assert.ok(!cpuWantsToDraw(sign * limit, threshold, type));
+        assert.ok(!cpuWantsToDraw(0, threshold, type));
+        assert.ok(!cpuWantsToDraw(sign * 23, threshold, type));
+      }
+    }
+  }
+});
+
+test("bluffer sometimes draws at the threshold but stops above it", (t) => {
+  const random = t.mock.method(Math, "random", () => 0.49);
+  assert.ok(cpuWantsToDraw(-17, 17, "bluffer"));
+  random.mock.mockImplementation(() => 0.5);
+  assert.ok(!cpuWantsToDraw(17, 17, "bluffer"));
+  assert.ok(!cpuWantsToDraw(18, 17, "bluffer"));
+});

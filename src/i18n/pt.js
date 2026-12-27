@@ -132,9 +132,7 @@
         "bônus de +metade dos pontos. Empate = sem bônus.</p>" +
 
         "<h3>O gerador</h3>" +
-        "<p>Após cada turno o gerador escolhe duas cartas. Se diferentes, " +
-        "todos com a primeira carta a veem substituída pela segunda. " +
-        "Se iguais, nada acontece.</p>" +
+        "<p>Após cada turno, o gerador escolhe uma das 76 cartas. Se estiver na mão de um jogador e não estiver protegida, ela é substituída por outra carta do baralho restante.</p>" +
         "<p>Os dois campos no topo do tabuleiro mostram a carta substituída (esquerda) e sua substituição (direita).</p>" +
 
         "<h3>Campo de interferência</h3>" +

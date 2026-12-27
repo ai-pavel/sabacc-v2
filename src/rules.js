@@ -202,16 +202,11 @@ const DIFFICULTY_PRESETS = {
 
 const cpuWantsToDraw = (score, threshold, personality = "normal") => {
   const abs = Math.abs(score);
-  if (score === 0 || abs >= threshold) {
-    // Folder: passes even earlier (threshold - 2)
-    if (personality === "folder" && abs >= threshold - 2) return false;
-    return false;
-  }
-  // Risk-taker: draws past threshold up to threshold + 2
-  if (personality === "risktaker" && abs < threshold + 2) return true;
-  // Bluffer: normal draw logic but will never pass at exactly threshold - 1
-  if (personality === "bluffer" && abs === threshold - 1) return true;
-  return true;
+  if (!abs || abs >= PURE_SABACC) return false;
+  if (personality === "folder") return abs < threshold - 2;
+  if (personality === "risktaker") return abs < threshold + 2;
+  if (personality === "bluffer" && abs === threshold) return Math.random() < 0.5;
+  return abs < threshold;
 };
 
 // -----------------------------------------------------------------------------
@@ -253,11 +248,12 @@ const generatorSwap = (hands, g1, g2) => {
 const pickGeneratorCards = (deck) => {
   const live = deck.filter((c) => c !== "0");
   if (live.length < 2) return null;
-  const g1 = live[Math.floor(Math.random() * live.length)];
-  const g1Idx = deck.indexOf(g1);
-  deck[g1Idx] = "0";
-  const g2 = drawFromDeck(deck);
-  deck[g1Idx] = g1;
+  // A dealt card is no longer live, but must still be a possible target.
+  const catalog = buildDeck();
+  const g1 = catalog[Math.floor(Math.random() * catalog.length)];
+  const replacements = live.filter((card) => card !== g1);
+  const g2 = replacements[Math.floor(Math.random() * replacements.length)];
+  deck[deck.indexOf(g2)] = "0";
   return { g1, g2 };
 };
 
