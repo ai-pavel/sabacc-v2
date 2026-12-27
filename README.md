@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://ai-pavel.github.io/sabacc-v2/">
-    <img src="assets/social-preview.png?v=7a8558c" alt="Sabacc Tournament — five players at the table, with a hand of 20 and the choice to draw or pass" width="800">
+    <img src="assets/social-preview.png" alt="Sabacc Tournament — five players at the table, with a hand of 20 and the choice to draw or pass" width="800">
   </a>
 </p>
 
