@@ -1,7 +1,7 @@
 PORT ?= 8080
 export PORT
 
-.PHONY: help run dev test check build clean
+.PHONY: help run dev test check build icons clean
 
 help:
 	@printf '%s\n' \
@@ -10,6 +10,7 @@ help:
 	  'make test   Run all Node.js tests' \
 	  'make check  Check JavaScript syntax and run tests' \
 	  'make build  Prepare _site/ for GitHub Pages' \
+	  'make icons  Render the app icons from assets/icons/icon.svg' \
 	  'make clean  Remove _site/' \
 	  'make help   Show this list'
 
@@ -26,7 +27,7 @@ test:
 	@node --test
 
 check:
-	@set -e; for file in src/*.js src/i18n/*.js test/*.js; do node --check "$$file"; done
+	@set -e; for file in src/*.js src/i18n/*.js test/*.js sw.js; do node --check "$$file"; done
 	@$(MAKE) test
 
 build: clean
@@ -42,6 +43,25 @@ build: clean
 		cp "$$file" "$$dest"; \
 	done
 	@cp _site/sabacc-v1/index.htm _site/sabacc-v1/index.html
+	@cp manifest.webmanifest _site/
+	@# sw.js precaches the v2 game (not the v1 original or the social preview);
+	@# its cache is named after a hash of those files, so a new build gets a new one.
+	@cd _site && files=$$(find index.html manifest.webmanifest src assets -type f \
+		! -name .DS_Store ! -path 'assets/prompts/*' ! -name social-preview.png | LC_ALL=C sort); \
+		id=$$(cat $$files | shasum -a 256 | cut -c1-12); \
+		list=$$(printf ",'%s'" $$files); \
+		sed -e "s/@BUILD_ID@/$$id/" -e "s|/\*@FILES@\*/|$$list|" ../sw.js > sw.js; \
+		echo "_site/ ($$(du -sh . | cut -f1)); sw.js precaches $$(echo $$files | wc -w | tr -d ' ') files"
+
+# Renders the app icons from assets/icons/icon.svg with headless Chrome.
+CHROME ?= /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+icons:
+	@tmp=$$(mktemp -d) && \
+	printf '<body style="margin:0"><img src="file://%s/assets/icons/icon.svg" width=512 height=512>' "$$PWD" > $$tmp/r.html && \
+	"$(CHROME)" --headless=new --disable-gpu --hide-scrollbars --window-size=512,512 --screenshot=$$tmp/i.png "file://$$tmp/r.html" 2>/dev/null && \
+	magick $$tmp/i.png -strip assets/icons/icon-512.png && \
+	for n in 192 180; do magick $$tmp/i.png -resize $${n}x$${n} -strip assets/icons/icon-$$n.png; done; \
+	echo "icons rendered (scratch files in $$tmp)"
 
 clean:
 	@rm -rf _site

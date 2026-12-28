@@ -33,13 +33,19 @@ For local development, run `make dev` from the repository root. Python 3
 serves the game at http://127.0.0.1:8080/ and opens your default browser.
 Use `make dev PORT=9000` to change the port. Stop the server with Ctrl+C.
 
+The published site is an installable web app: use the browser's *Install*
+or *Add to Home Screen*, and after the first visit it plays offline. The
+service worker is registered only over HTTPS, so the local server always
+serves your latest edits.
+
 | Command | Purpose |
 | --- | --- |
 | `make run` | Start the local server without opening a browser |
 | `make dev` | Start the server and open the game |
 | `make test` | Run the Node.js tests (`node --test`) |
 | `make check` | Check JavaScript syntax and run the tests |
-| `make build` | Rebuild `_site/` for GitHub Pages, including the 2005 game |
+| `make build` | Rebuild `_site/` for GitHub Pages, including the 2005 game and the service worker |
+| `make icons` | Render the app icons from `assets/icons/icon.svg` (needs Chrome and ImageMagick) |
 | `make clean` | Delete the generated `_site/` directory |
 | `make help` | List commands |
 
@@ -402,10 +408,14 @@ are automatically translated on locale change.
 ```
 index.html              Game page (intro video, main menu, settings,
                         rules, hall of fame, credits, game, end screen)
+manifest.webmanifest    Web app manifest (name, colors, icons)
+sw.js                   Service worker template; `make build` fills in the
+                        file list and cache name
 src/
   game.js               Game flow, rendering, audio and saves
   rules.js              Deck, scoring, generator and CPU decisions
   style.css             Layout and theming
+  pwa.js                Registers the service worker on the published site
   i18n/
     loader.js           i18n registry + window.STR accessor + onLocaleChange hook
     init.js             Language picker + DOM [data-i18n] applier
@@ -421,6 +431,7 @@ src/
     zh.js               Simplified Chinese (🇨🇳 简体中文)
 assets/
   social-preview.png    README cover and social preview
+  icons/                App icon (icon.svg) and its PNG renders
   cards/                76 card faces + blank.gif + field.gif + wallp.gif
   audio/                cantina.mp3 (in-game) + credits.mp3 (credits screen)
   avatars/              CPU race avatars (cpu1-5.gif) + default.gif + blank.gif

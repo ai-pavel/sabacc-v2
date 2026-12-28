@@ -2,7 +2,7 @@
 
 Major changes since the 2005 original.
 
-## Major Features (17)
+## Major Features (18)
 
 1. **Difficulty presets** — 5 Star Wars-themed levels (Youngling / Padawan / Knight / Sith Lord / Grand Master) with varying CPU count, personalities, and win threshold
 2. **CPU personalities** — bluffer / folder / risk-taker / normal, randomly assigned per CPU per difficulty
@@ -21,6 +21,7 @@ Major changes since the 2005 original.
 15. **Card animations** — slide-in on draw, flip on reveal, golden glow on generator swap
 16. **Drag-and-drop** — for the player's interference field (replaced click-to-move)
 17. **Remixed cantina music** — modern version of the original cantina track
+18. **Installable, plays offline** — web app manifest and service worker: install from the browser, then play without a connection; updates wait until no game is in progress
 
 ## Improvements (12)
 
